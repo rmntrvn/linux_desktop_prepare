@@ -1,0 +1,8 @@
+---
+# Минорная версия Kubernetes-репозитория (pkgs.k8s.io)
+kubernetes_minor_version: "v1.31"
+kubectl_version: ""
+kubectl_plugins:
+  - name: kubectl-node-shell
+    url: "https://raw.githubusercontent.com/kvaps/kubectl-node-shell/master/kubectl-node_shell"
+    download: true

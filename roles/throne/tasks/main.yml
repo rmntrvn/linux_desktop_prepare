@@ -1,0 +1,78 @@
+---
+- name: Проверка поддерживаемой операционной системы и архитектуры
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] in ['Debian', 'RedHat']
+      - ansible_facts['architecture'] in ['x86_64', 'aarch64']
+    fail_msg: "Роль Throne поддерживает Debian/Ubuntu и Fedora на x86_64 или aarch64."
+
+- name: Установка зависимостей (apt)
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+    state: present
+    update_cache: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Установка зависимостей (dnf)
+  ansible.builtin.dnf:
+    name:
+      - ca-certificates
+      - curl
+    state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Определение последнего релиза Throne
+  ansible.builtin.uri:
+    url: https://api.github.com/repos/throneproj/Throne/releases/latest
+    return_content: true
+  register: throne_latest_release
+  when: throne_version | length == 0
+
+- name: Установка версии Throne из latest release
+  ansible.builtin.set_fact:
+    throne_version: "{{ (throne_latest_release.json.tag_name | default((throne_latest_release.content | from_json).tag_name)) }}"
+  when: throne_version | length == 0
+
+- name: Определение архитектуры Throne
+  ansible.builtin.set_fact:
+    throne_architecture: "{{ 'amd64' if ansible_facts['architecture'] == 'x86_64' else 'arm64' }}"
+    throne_package_extension: "{{ 'deb' if ansible_facts['os_family'] == 'Debian' else 'rpm' }}"
+
+- name: Определение имени пакета Throne
+  ansible.builtin.set_fact:
+    throne_package_name: "Throne-{{ throne_version }}-{{ 'debian' if ansible_facts['os_family'] == 'Debian' else 'fedora' }}-{{ throne_architecture }}.{{ throne_package_extension }}"
+
+- name: Скачивание пакета Throne
+  ansible.builtin.shell: >-
+    curl --fail --location --retry 5 --retry-all-errors --retry-delay 5
+    --retry-max-time 900 --connect-timeout 20 --max-time 300
+    --output "/tmp/{{ throne_package_name }}.part"
+    --continue-at -
+    "https://github.com/throneproj/Throne/releases/download/{{ throne_version }}/{{ throne_package_name }}"
+    && mv "/tmp/{{ throne_package_name }}.part" "/tmp/{{ throne_package_name }}"
+  args:
+    creates: "/tmp/{{ throne_package_name }}"
+    executable: /bin/bash
+
+- name: Установка Throne (apt)
+  ansible.builtin.apt:
+    deb: "/tmp/{{ throne_package_name }}"
+    state: present
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Установка Throne (dnf)
+  ansible.builtin.dnf:
+    name: "/tmp/{{ throne_package_name }}"
+    state: present
+    disable_gpg_check: true
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Удаление временных файлов Throne
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "/tmp/{{ throne_package_name }}"
+    - "/tmp/{{ throne_package_name }}.part"

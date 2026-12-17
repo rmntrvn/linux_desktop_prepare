@@ -1,0 +1,152 @@
+---
+- name: Установка зависимостей (apt)
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - iptables
+      - wireguard-tools
+    state: present
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Установка зависимостей (dnf)
+  ansible.builtin.dnf:
+    name:
+      - ca-certificates
+      - curl
+      - iptables
+      - wireguard-tools
+    state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Получение последнего релиза wireproxy-awg
+  ansible.builtin.command:
+    argv:
+      - curl
+      - --fail
+      - --silent
+      - --show-error
+      - --location
+      - https://api.github.com/repos/artem-russkikh/wireproxy-awg/releases/latest
+  check_mode: false
+  register: wireproxy_latest_release
+  changed_when: false
+  when: wireproxy_version | default('latest') in ['', 'latest']
+
+- name: Определение версии wireproxy-awg
+  ansible.builtin.set_fact:
+    wireproxy_version: "{{ (wireproxy_latest_release.stdout | from_json).tag_name | replace('v', '') }}"
+  when: wireproxy_version | default('latest') in ['', 'latest']
+
+- name: Скачивание wireproxy-awg
+  ansible.builtin.command:
+    argv:
+      - curl
+      - --fail
+      - --silent
+      - --show-error
+      - --location
+      - "https://github.com/artem-russkikh/wireproxy-awg/releases/download/v{{ wireproxy_version }}/{{ wireproxy_archive_name }}"
+      - --output
+      - "/tmp/{{ wireproxy_archive_name }}"
+    creates: "/tmp/{{ wireproxy_archive_name }}"
+
+- name: Распаковка wireproxy-awg
+  ansible.builtin.command:
+    argv:
+      - tar
+      - --extract
+      - --gzip
+      - --file
+      - "/tmp/{{ wireproxy_archive_name }}"
+      - --directory
+      - /tmp
+    creates: /tmp/wireproxy
+  when: not ansible_check_mode
+
+- name: Создание каталога установки wireproxy
+  ansible.builtin.file:
+    path: /opt/wireproxy
+    state: directory
+    mode: '0755'
+  when: not ansible_check_mode
+
+- name: Установка wireproxy в /opt/wireproxy
+  ansible.builtin.copy:
+    src: /tmp/wireproxy
+    dest: /opt/wireproxy/wireproxy
+    remote_src: true
+    mode: '0755'
+  when: not ansible_check_mode
+
+- name: Создание совместимого пути для wireproxy-awg
+  ansible.builtin.file:
+    src: /opt/wireproxy/wireproxy
+    dest: /usr/local/bin/wireproxy-awg
+    state: link
+    force: true
+  when: not ansible_check_mode
+
+- name: Очистка временных файлов
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /tmp/wireproxy-awg
+    - /tmp/wireproxy
+    - "/tmp/{{ wireproxy_archive_name }}"
+  when: not ansible_check_mode
+
+- name: Создание директории для конфига wireproxy
+  ansible.builtin.file:
+    path: /etc
+    state: directory
+    mode: '0755'
+
+- name: Копирование кастомного конфига wireproxy.conf
+  ansible.builtin.template:
+    src: wireproxy.conf.j2
+    dest: /etc/wireproxy.conf
+    mode: '0644'
+  when:
+    - wireproxy_custom_config | default(false)
+    - wireproxy_config_file | default('') | length > 0
+
+- name: Создание директории для systemd unit
+  ansible.builtin.file:
+    path: /etc/systemd/system
+    state: directory
+    mode: '0755'
+
+- name: Установка systemd unit wireproxy по умолчанию
+  ansible.builtin.command:
+    argv:
+      - curl
+      - --fail
+      - --silent
+      - --show-error
+      - --location
+      - "{{ wireproxy_systemd_unit_url }}"
+      - --output
+      - /etc/systemd/system/wireproxy.service
+    creates: /etc/systemd/system/wireproxy.service
+  when:
+    - wireproxy_systemd_config | default('') | length == 0
+
+- name: Установка кастомного systemd unit wireproxy
+  ansible.builtin.copy:
+    content: "{{ wireproxy_systemd_config }}\n"
+    dest: /etc/systemd/system/wireproxy.service
+    mode: '0644'
+  when:
+    - wireproxy_systemd_config | default('') | length > 0
+
+- name: Перезагрузка systemd и включение службы
+  ansible.builtin.systemd:
+    name: wireproxy
+    daemon_reload: true
+    enabled: true
+    state: started
+  when:
+    - wireproxy_custom_config | default(false)
+    - wireproxy_config_file | default('') | length > 0

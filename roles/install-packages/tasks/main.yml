@@ -1,7 +1,7 @@
 ---
 - name: Install packages
-  apt:
-    name: "{{ item.name | default(omit)}}"
-    deb: "{{ item.deb | default(omit) }}"
+  ansible.builtin.package:
+    name: "{{ generic_package_names[ansible_facts['os_family']] | default([]) }}"
+    # deb: "{{ item.deb | default(omit) }}"
     state: present
-  with_items: "{{ packages }}"
+    update_cache: true

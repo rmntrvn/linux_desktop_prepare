@@ -1,131 +1,380 @@
 ---
-- name: Install repositories
+
+- name: Optimize dnf for Fedora
+  hosts: localhost
+  become: true
+  gather_facts: true
+  tasks:
+    - ansible.builtin.include_role:
+        name: dnf-optimization
+      when: ansible_facts['os_family'] == 'RedHat' and ansible_facts['distribution'] == 'Fedora'
+  tags:
+    - dnf-optimization
+
+- name: Configure Fedora Yandex mirrors
   hosts: localhost
   become: true
   gather_facts: true
   roles:
-    - role: install-repos
-      apt_repositories:
-        - repo: 'deb [arch=amd64 signed-by=/etc/apt/trusted.gpg.d/packages.microsoft.gpg] https://packages.microsoft.com/repos/code stable main'
-          key: 'https://packages.microsoft.com/keys/microsoft.asc'
-          filename: 'vscode'
-          keyring: '/etc/apt/trusted.gpg.d/packages.microsoft.gpg'
-        - repo: 'deb [arch=amd64 signed-by=/etc/apt/trusted.gpg.d/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu focal stable'
-          key: 'https://download.docker.com/linux/ubuntu/gpg'
-          filename: 'docker'
-          keyring: '/etc/apt/trusted.gpg.d/docker-archive-keyring.gpg'
-        - repo: 'deb https://dbeaver.io/debs/dbeaver-ce /'
-          key: 'https://dbeaver.io/debs/dbeaver.gpg.key'
-          filename: 'dbeaver'
-        - repo: 'deb https://packages.clickhouse.com/deb stable main'
-          keyserver: 'hkp://keyserver.ubuntu.com:80'
-          id: '8919F6BD2B48D754'
-          filename: 'clickhouse'
-        - repo: 'deb https://download.sublimetext.com/ apt/stable/'
-          key: 'https://download.sublimetext.com/sublimehq-pub.gpg'
-          filename: 'sublime-text'
-        - repo: deb [arch=amd64] https://download.virtualbox.org/virtualbox/debian bullseye contrib
-          key: 'https://www.virtualbox.org/download/oracle_vbox_2016.asc'
-          filename: 'vbox'
-        - repo: 'deb [arch=amd64] https://apt.releases.hashicorp.com bullseye main'
-          key: 'https://apt.releases.hashicorp.com/gpg'
-          filename: 'hashicorp'
-        - repo: deb [signed-by=/etc/apt/trusted.gpg.d/kubernetes-archive-keyring.gpg] https://apt.kubernetes.io/ kubernetes-xenial main
-          key: 'https://packages.cloud.google.com/apt/doc/apt-key.gpg'
-          keyring: '/etc/apt/trusted.gpg.d/kubernetes-archive-keyring.gpg'
-          filename: 'kubernetes'
-        - repo: 'deb https://baltocdn.com/helm/stable/debian/ all main'
-          key: 'https://baltocdn.com/helm/signing.asc'
-          filename: 'helm'
+    - role: fedora-yandex-mirrors
+  tags:
+    - fedora-yandex-mirrors
 
+- name: Configure Fedora free codecs
+  hosts: localhost
+  become: true
+  gather_facts: true
+  tasks:
+    - ansible.builtin.include_role:
+        name: fedora-codecs
+      when: ansible_facts['distribution'] == 'Fedora'
+  tags:
+    - fedora-codecs
+
+- name: Install basic components
+  hosts: localhost
+  become: true
+  gather_facts: true
+  vars:
+    generic_package_names:
+      RedHat:
+        - ca-certificates
+        - cups
+        - curl
+        - dmidecode
+        - fastfetch
+        - filezilla
+        - fping
+        - gimp
+        - git
+        - gnupg2
+        - htop
+        - inkscape
+        - iperf3
+        - jq
+        - keepassxc
+        - make
+        - mc
+        - net-tools
+        - nmap
+        - obs-studio
+        - openconnect
+        - pavucontrol
+        - postgresql
+        - pwgen
+        - qbittorrent
+        - remmina
+        - s3cmd
+        - sshpass
+        - tcpdump
+        - telnet
+        - testdisk
+        - thunderbird
+        - vim-enhanced
+        - vlc
+        - vokoscreenNG
+        - wget
+        - whois
+        - wireguard-tools
+        - wireshark
+        - xclip
+      Debian:
+        - apt-transport-https
+        - ca-certificates
+        - cups
+        - curl
+        - dirmngr
+        - dmidecode
+        - filezilla
+        - fping
+        - gimp
+        - git
+        - gnupg
+        - htop
+        - inkscape
+        - iperf3
+        - jq
+        - keepassxc
+        - make
+        - mc
+        - neofetch
+        - net-tools
+        - nmap
+        - obs-studio
+        - openconnect
+        - pavucontrol
+        - peek
+        - postgresql-client
+        - python3-debian
+        - pwgen
+        - qbittorrent
+        - remmina
+        - resolvconf
+        - s3cmd
+        - shadowsocks-libev
+        - simplescreenrecorder
+        - sshpass
+        - tcpdump
+        - telnet
+        - testdisk
+        - thunderbird
+        - vim
+        - vlc
+        - vokoscreen
+        - wget
+        - whois
+        - wireguard
+        - wireshark
+        - xclip
+  roles:
     - role: install-packages
-      packages:
-        - name: apt-transport-https
-        - name: ca-certificates
-        - name: clickhouse-client
-        - name: code
-        - name: containerd.io
-        - name: cups
-        - name: curl
-        - name: dbeaver-ce
-        - name: dirmngr
-        - name: dmidecode
-        - name: docker-ce
-        - name: docker-ce-cli
-        - name: filezilla
-        - name: fping
-        - name: gimp
-        - name: git
-        - name: gnupg
-        - name: groovy
-        - name: htop
-        - name: inkscape
-        - name: iperf3
-        - name: jq
-        - name: keepassxc
-        - name: kubectl
-        - name: linphone
-        - name: make
-        - name: maven
-        - name: mc
-        - name: neofetch
-        - name: net-tools
-        - name: nmap
-        - name: obs-studio
-        - name: openconnect
-        - name: openjdk-11-jdk
-        - name: pavucontrol
-        - name: peek
-        - name: pidgin
-        - name: postgresql-client
-        - name: pwgen
-        - name: qbittorrent
-        - name: ranger
-        - name: remmina
-        - name: resolvconf
-        - name: s3cmd
-        - name: shadowsocks-libev
-        - name: simplescreenrecorder
-        - name: sshpass
-        - name: sublime-text
-        - name: tcpdump
-        - name: telnet
-        - name: telegram-desktop
-        - name: terraform
-        - name: testdisk
-        - name: thunderbird
-        - name: vault
-        - name: vim
-        - name: virtualbox-6.1
-        - name: vlc
-        - name: vokoscreen
-        - name: wget
-        - name: whois
-        - name: wireguard
-        - name: wireshark
-        - deb: https://downloads.realvnc.com/download/file/viewer.files/VNC-Viewer-6.22.315-Linux-x64.deb
-        - deb: https://go.skype.com/skypeforlinux-64.deb
-        - deb: https://discord.com/api/download?platform=linux&format=deb
-        - deb: https://downloads.slack-edge.com/releases/linux/4.25.0/prod/x64/slack-desktop-4.25.0-amd64.deb
-        - deb: https://download.teamviewer.com/download/linux/teamviewer_amd64.deb
-        - deb: https://zoom.us/client/latest/zoom_amd64.deb
-        - deb: https://dl.google.com/linux/deb/pool/main/g/google-chrome-stable/google-chrome-stable_100.0.4896.127-1_amd64.deb
-        - deb: https://downloads.mongodb.com/compass/mongodb-compass_1.31.1_amd64.deb
-        - deb: https://github.com/jgraph/drawio-desktop/releases/download/v17.4.2/drawio-amd64-17.4.2.deb
+    - role: disable-suspend
+  tags:
+    - install-packages
+    - disable-suspend
 
-    - role: gantsign.oh-my-zsh
-      users:
-        - username: rmntrvn
-          oh_my_zsh:
-            install: yes
-            theme: ys
-            plugins:
-              - git
-              - gcloud
-              - vagrant
-              - terraform
-              - kubectl
-              - helm
-              # - zsh-syntax-highlighting
-              # - zsh-autosuggestions
-              - vault
+- name: Set hostname
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: hostname
+  tags:
+    - hostname
+
+- name: Install wireproxy-awg
+  hosts: localhost
+  become: true
+  gather_facts: true
+  vars:
+    wireproxy_config_file: ""
+  roles:
+    - role: wireproxy-awg
+  tags:
+    - wireproxy-awg
+
+- name: Install VS Code
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: vscode
+  tags:
+    - vscode
+
+- name: Install dbeaver
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: dbeaver
+  tags:
+    - dbeaver
+
+- name: Install clickhouse-client
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: clickhouse-client
+  tags:
+    - clickhouse-client
+
+- name: Install sublime-text
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: sublime-text
+  tags:
+    - sublime-text
+
+- name: Install hashicorp
+  hosts: localhost
+  become: true
+  gather_facts: true
+  vars:
+    hashicorp_enabled: false
+    hashicorp_packages:
+      - terraform
+      - packer
+      - vault
+  pre_tasks:
+    - name: Remove disabled HashiCorp repository on Fedora
+      ansible.builtin.file:
+        path: /etc/yum.repos.d/hashicorp.repo
+        state: absent
+      when:
+        - ansible_facts['os_family'] == 'RedHat'
+        - not (hashicorp_enabled | bool)
+  roles:
+    - role: hashicorp
+      when: hashicorp_enabled | bool
+  tags:
+    - hashicorp
+
+- name: Install kubernetes kubectl
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: kubernetes
+  tags:
+    - kubernetes
+
+- name: Install helm
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: helm
+  tags:
+    - helm
+
+- name: Install zsh
+  hosts: localhost
+  become: true
+  gather_facts: true
+  vars:
+    zsh_theme: ys
+    zsh_plugins:
+      - git
+      - zsh-syntax-highlighting
+      - zsh-autosuggestions
+      - fzf
+  roles:
+    - role: zsh
+  tags:
+    - zsh
+
+- name: Install kubie
+  hosts: localhost
+  become: true
+  gather_facts: true
+  vars:
+    kubie_config_file: |
+      ""
+  roles:
+    - role: kubie
+  tags:
+    - kubie
+
+- name: Install Vivaldi browser
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: vivaldi
+  tags:
+    - vivaldi
+
+- name: Install Time Messenger
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: time-messenger
+  tags:
+    - time-messenger
+
+- name: Install Throne client
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: throne
+  tags:
+    - throne
+
+- name: Install MAX messenger
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: max
+  tags:
+    - max
+
+- name: Install Mincifty CA certificates
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: mincifry-certificates
+  tags:
+    - mincifry-certificates
+
+- name: Install flathub packages
+  hosts: localhost
+  become: true
+  gather_facts: true
+  vars:
+    flatpak_packages:
+      - org.telegram.desktop
+  roles:
+    - role: flathub
+  tags:
+    - flathub
+
+- name: Install Tailscale client
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: tailscale
+  tags:
+    - tailscale
+
+- name: Install GlobalProtect client
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: globalprotect
+  tags:
+    - globalprotect
+
+- name: Install Docker/Podman
+  hosts: localhost
+  become: true
+  gather_facts: true
+  vars:
+    docker_version: ""
+    docker_user: "{{ ansible_env.SUDO_USER | default(lookup('env', 'USER')) | default('rmntrvn') }}"
+  roles:
+    - role: containers
+  tags:
+    - containers
+
+- name: Install Distrobox
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: distrobox
+  tags:
+    - distrobox
+
+- name: Configure Helix file tree for Konsole
+  hosts: localhost
+  become: true
+  gather_facts: true
+  vars:
+    helix_config: ""
+  roles:
+    - role: helix-filetree
+  tags:
+    - helix-filetree
+
+- name: Install OpenCode and codebase-memory-mcp
+  hosts: localhost
+  become: true
+  gather_facts: true
+  vars:
+    opencode_user: "{{ ansible_env.SUDO_USER | default(lookup('env', 'USER')) | default('rmntrvn') }}"
+    use_proxy: true
+  roles:
+    - role: opencode
+  tags:
+    - opencode
+    - codebase-memory-mcp
