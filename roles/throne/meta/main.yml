@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  author: linux-desktop-prepare
+  description: Установка Throne клиента для Fedora и Ubuntu
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Fedora
+      versions:
+        - "all"
+    - name: Ubuntu
+      versions:
+        - "all"
+dependencies: []

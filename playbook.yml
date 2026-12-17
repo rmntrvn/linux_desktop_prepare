@@ -277,6 +277,15 @@
   tags:
     - time-messenger
 
+- name: Install Throne client
+  hosts: localhost
+  become: true
+  gather_facts: true
+  roles:
+    - role: throne
+  tags:
+    - throne
+
 - name: Install MAX messenger
   hosts: localhost
   become: true
